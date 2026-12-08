@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statement Verification</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; }
+  body { background: #f4f5f7; }
+  ::selection { background: #fde68a; }
+
+  /* search highlight marks */
+  mark.svh {
+    background: #fde047;
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+    box-shadow: 0 0 0 1px rgba(234,179,8,.25);
+  }
+  mark.svh.svh-active {
+    background: #f97316;
+    color: #fff;
+    box-shadow: 0 0 0 1px rgba(234,88,12,.35);
+  }
+
+  /* popover entrance */
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(-8px) scale(.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .pop-anim { animation: popIn .18s cubic-bezier(.2,.9,.3,1.2) both; }
+
+  /* bell ring */
+  @keyframes ring {
+    0% { transform: rotate(0); } 20% { transform: rotate(14deg); }
+    40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); }
+    80% { transform: rotate(-5deg); } 100% { transform: rotate(0); }
+  }
+  .ringing svg { animation: ring .7s ease; transform-origin: top center; }
+
+  /* popover caret */
+  .caret::before {
+    content: '';
+    position: absolute;
+    top: -7px; right: 26px;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-left: 1px solid #e5e7eb;
+    border-top: 1px solid #e5e7eb;
+    transform: rotate(45deg);
+    border-top-left-radius: 3px;
+  }
+
+  .tabular { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800 antialiased">
+
+<!-- ══════════════════════════════════════════════════════════════════
+     ★★★  LOGO SETUP — 2 SLOTS  ★★★
+     1) headerLogoUrl : the logo shown at the TOP-LEFT of the page
+     2) faviconUrl    : the logo shown on the BROWSER TAB
+     ─────────────────────────────────────────────────────────────
+     HOW TO USE: paste your image link between the quotes, e.g.
+        headerLogoUrl: "https://yoursite.com/logo.png",
+        faviconUrl:    "https://yoursite.com/favicon.png",
+     Leave empty ("") to use the built-in default logo.
+     ══════════════════════════════════════════════════════════════════ -->
+<script>
+  window.SITE_CONFIG = {
+    headerLogoUrl: "",   // ← SLOT 1: page header logo image URL
+    faviconUrl:    ""    // ← SLOT 2: browser tab (favicon) image URL
+  };
+</script>
+
+<!-- ══════════ HEADER ══════════ -->
+<header class="bg-white border-b border-gray-200 sticky top-0 z-40">
+  <div class="flex items-center justify-between h-16 px-4 sm:px-8">
+    <!-- Brand logo (src is set from SITE_CONFIG) -->
+    <a href="#" class="flex items-center shrink-0">
+      <img id="brandLogo" alt="Bank logo" class="h-9 sm:h-10 w-auto select-none" draggable="false">
+    </a>
+
+    <div class="flex items-center gap-1.5 sm:gap-3">
+      <!-- Expiry countdown pill -->
+      <div class="flex items-center gap-2 bg-[#fdeeee] border border-[#f3d2d2] rounded-full pl-3 pr-4 py-1.5 shadow-[0_1px_2px_rgba(211,47,47,.06)]">
+        <i data-lucide="hourglass" class="w-4 h-4 text-[#d32f2f]"></i>
+        <span class="hidden md:inline text-[13px] font-medium text-gray-500">Expires:</span>
+        <span id="expiryTimer" class="tabular text-[14px] font-bold tracking-wide text-[#d32f2f]">146d 13:00:43</span>
+      </div>
+
+      <!-- Search button -->
+      <button id="searchBtn" title="Find in statement"
+        class="p-2.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors cursor-pointer">
+        <i data-lucide="search" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Notification bell -->
+      <button id="bellBtn" title="Notifications"
+        class="p-2.5 rounded-lg border border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-all cursor-pointer">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════ FIND-IN-STATEMENT POPOVER ══════════ -->
+<div id="findPop"
+  class="caret hidden fixed z-50 top-[74px] right-3 sm:right-10 w-[360px] max-w-[calc(100vw-1.5rem)] bg-white rounded-xl border border-gray-200 shadow-[0_18px_50px_-12px_rgba(0,0,0,.25)] p-4">
+  <div class="flex items-center justify-between mb-3">
+    <div class="flex items-center gap-2.5">
+      <i data-lucide="search" class="w-[18px] h-[18px] text-gray-500"></i>
+      <span class="text-[15px] font-semibold text-gray-700">Find in statement</span>
+    </div>
+    <button id="findClose" class="p-1.5 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+  </div>
+
+  <div class="relative">
+    <i data-lucide="search" class="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+    <input id="findInput" type="text" placeholder="Search transaction…" autocomplete="off" spellcheck="false"
+      class="w-full h-11 rounded-lg border border-gray-300 bg-white pl-10 pr-14 text-[14px] text-gray-800 placeholder-gray-400 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition">
+    <span id="findCount"
+      class="tabular absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-gray-500 bg-gray-200/80 rounded-md px-1.5 py-0.5">0/0</span>
+  </div>
+
+  <div class="flex justify-end gap-2 mt-3">
+    <button id="findPrev" title="Previous match (Shift+Enter)"
+      class="w-10 h-10 grid place-items-center rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 hover:border-gray-400 transition cursor-pointer">
+      <i data-lucide="chevron-up" class="w-5 h-5"></i>
+    </button>
+    <button id="findNext" title="Next match (Enter)"
+      class="w-10 h-10 grid place-items-center rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 hover:border-gray-400 transition cursor-pointer">
+      <i data-lucide="chevron-down" class="w-5 h-5"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ══════════ NOTIFICATIONS POPOVER ══════════ -->
+<div id="bellPop"
+  class="caret hidden fixed z-50 top-[74px] right-3 sm:right-4 w-[300px] max-w-[calc(100vw-1.5rem)] bg-white rounded-xl border border-gray-200 shadow-[0_18px_50px_-12px_rgba(0,0,0,.25)] p-6 text-center">
+  <div class="mx-auto w-12 h-12 rounded-full bg-gray-100 grid place-items-center mb-3">
+    <i data-lucide="bell-off" class="w-5 h-5 text-gray-400"></i>
+  </div>
+  <p class="text-[15px] font-semibold text-gray-700">No new notifications</p>
+  <p class="text-[13px] text-gray-400 mt-1">You're all caught up.</p>
+</div>
+
+<!-- ══════════ MAIN ══════════ -->
+<main class="flex-1 px-3 sm:px-6">
+  <div id="statementCard"
+    class="max-w-[920px] mx-auto mt-8 sm:mt-16 mb-16 bg-white rounded-xl border border-gray-200/90 shadow-[0_2px_10px_rgba(16,24,40,.05)] overflow-hidden">
+
+    <div class="px-6 sm:px-9 pt-6 pb-5 border-b border-gray-100">
+      <h1 class="text-[21px] sm:text-[22px] font-bold tracking-tight text-gray-800">Statement Verification</h1>
+    </div>
+
+    <div class="grid md:grid-cols-2">
+      <!-- Left column -->
+      <div class="px-6 sm:px-9 py-7 space-y-6 md:border-r md:border-gray-100">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Account Number</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right tabular">2302457009001</span>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Account Name</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right">TIANAS</span>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Statement Period</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right">10 Jun 2026 to 08 Dec 2026</span>
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div class="px-6 sm:px-9 py-7 space-y-6 border-t border-gray-100 md:border-t-0">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Opening Balance</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right tabular">1,173,012.65</span>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Closing Balance</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right tabular">1,527,954.35</span>
+        </div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-0.5 md:gap-6">
+          <span class="text-[14px] text-gray-500">Statement Generation Date</span>
+          <span class="text-[14px] font-semibold text-gray-800 md:text-right">08 Dec 2026</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="border-t border-gray-100 px-6 sm:px-9 py-8"></div>
+  </div>
+</main>
+
+<!-- ══════════ FOOTER ══════════ -->
+<footer class="border-t border-gray-200 bg-white/60 py-5">
+  <p class="text-center text-[13px] text-gray-400">© 2026 City Bank PLC. All Rights Reserved.</p>
+</footer>
+
+<script>
+/* ══════════════════ 1 · LOGO SLOTS (header + favicon) ══════════════════ */
+const DEFAULT_LOGO_SVG = `
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 205 48'>
+  <path d='M8 39 C18 34 27 26 33 12' stroke='#c9ced8' stroke-width='4.5' fill='none' stroke-linecap='round'/>
+  <path d='M17 43 L34 3 L47 29 Z' fill='#ed1c24'/>
+  <path d='M34 3 L59 35 L47 29 Z' fill='#c8102e'/>
+  <text x='66' y='32' font-family='Segoe UI, Arial, sans-serif' font-size='21' font-weight='700' fill='#1f2937' letter-spacing='.3'>city bank</text>
+  <text x='168' y='19' font-family='Arial' font-size='9' fill='#1f2937'>®</text>
+</svg>`;
+
+const DEFAULT_FAVICON_SVG = `
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>
+  <rect width='64' height='64' rx='14' fill='#ed1c24'/>
+  <path d='M19 47 L33 13 L45 47 L32 39 Z' fill='#ffffff'/>
+</svg>`;
+
+(function applyBranding() {
+  const cfg = window.SITE_CONFIG || {};
+  const headerSrc = (cfg.headerLogoUrl || '').trim();
+  const faviconSrc = (cfg.faviconUrl || '').trim();
+
+  // SLOT 1 — header logo
+  document.getElementById('brandLogo').src =
+    headerSrc || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(DEFAULT_LOGO_SVG);
+
+  // SLOT 2 — browser-tab favicon
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/png';
+  link.href = faviconSrc || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(DEFAULT_FAVICON_SVG);
+  document.head.appendChild(link);
+})();
+
+/* ══════════════════ 2 · EXPIRY COUNTDOWN ══════════════════ */
+(function countdown() {
+  const el = document.getElementById('expiryTimer');
+  let secs = 146 * 86400 + 13 * 3600 + 43; // 146d 13:00:43
+  const render = () => {
+    const d = Math.floor(secs / 86400);
+    const h = String(Math.floor((secs % 86400) / 3600)).padStart(2, '0');
+    const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    el.textContent = `${d}d ${h}:${m}:${s}`;
+    if (secs > 0) secs--;
+  };
+  render();
+  setInterval(render, 1000);
+})();
+
+/* ══════════════════ 3 · FIND IN STATEMENT ══════════════════ */
+const card      = document.getElementById('statementCard');
+const findPop   = document.getElementById('findPop');
+const findInput = document.getElementById('findInput');
+const findCount = document.getElementById('findCount');
+let matches = [];
+let activeIdx = -1;
+
+function clearHighlights() {
+  card.querySelectorAll('mark.svh').forEach(mark => {
+    const parent = mark.parentNode;
+    parent.replaceChild(document.createTextNode(mark.textContent), mark);
+    parent.normalize();
+  });
+  matches = [];
+  activeIdx = -1;
+}
+
+function updateCounter() {
+  findCount.textContent = matches.length ? `${activeIdx + 1}/${matches.length}` : '0/0';
+}
+
+function setActive(i) {
+  if (!matches.length) return;
+  activeIdx = ((i % matches.length) + matches.length) % matches.length;
+  matches.forEach((m, k) => m.classList.toggle('svh-active', k === activeIdx));
+  matches[activeIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  updateCounter();
+}
+
+function runSearch(query) {
+  clearHighlights();
+  const q = query.trim();
+  if (!q) { updateCounter(); return; }
+
+  const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+
+  const needle = q.toLowerCase();
+  nodes.forEach(node => {
+    const text = node.nodeValue;
+    const lower = text.toLowerCase();
+    let idx = lower.indexOf(needle);
+    if (idx === -1) return;
+
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    while (idx !== -1) {
+      frag.appendChild(document.createTextNode(text.slice(last, idx)));
+      const mark = document.createElement('mark');
+      mark.className = 'svh';
+      mark.textContent = text.slice(idx, idx + q.length);
+      frag.appendChild(mark);
+      matches.push(mark);
+      last = idx + q.length;
+      idx = lower.indexOf(needle, last);
+    }
+    frag.appendChild(document.createTextNode(text.slice(last)));
+    node.parentNode.replaceChild(frag, node);
+  });
+
+  if (matches.length) setActive(0); else updateCounter();
+}
+
+function openFind() {
+  closeBell();
+  findPop.classList.remove('hidden');
+  findPop.classList.add('pop-anim');
+  setTimeout(() => findInput.focus(), 60);
+}
+function closeFind() {
+  findPop.classList.add('hidden');
+  findInput.value = '';
+  clearHighlights();
+  updateCounter();
+}
+
+document.getElementById('searchBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  findPop.classList.contains('hidden') ? openFind() : closeFind();
+});
+document.getElementById('findClose').addEventListener('click', closeFind);
+document.getElementById('findNext').addEventListener('click', () => setActive(activeIdx + 1));
+document.getElementById('findPrev').addEventListener('click', () => setActive(activeIdx - 1));
+findInput.addEventListener('input', () => runSearch(findInput.value));
+findInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); e.shiftKey ? setActive(activeIdx - 1) : setActive(activeIdx + 1); }
+  if (e.key === 'Escape') closeFind();
+});
+findPop.addEventListener('click', e => e.stopPropagation());
+
+/* ══════════════════ 4 · NOTIFICATION BELL ══════════════════ */
+const bellBtn = document.getElementById('bellBtn');
+const bellPop = document.getElementById('bellPop');
+
+function closeBell() {
+  bellPop.classList.add('hidden');
+  bellBtn.classList.remove('border-gray-800', 'text-red-600', 'bg-white');
+}
+bellBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  closeFind();
+  const opening = bellPop.classList.contains('hidden');
+  bellBtn.classList.remove('ringing');
+  void bellBtn.offsetWidth; // restart animation
+  bellBtn.classList.add('ringing');
+  if (opening) {
+    bellPop.classList.remove('hidden');
+    bellPop.classList.add('pop-anim');
+    bellBtn.classList.add('border-gray-800', 'text-red-600', 'bg-white');
+  } else {
+    closeBell();
+  }
+});
+bellPop.addEventListener('click', e => e.stopPropagation());
+
+/* ══════════════════ 5 · GLOBAL KEYS / OUTSIDE CLICK ══════════════════ */
+document.addEventListener('click', () => { closeFind(); closeBell(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeFind(); closeBell(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); }
+});
+
+lucide.createIcons();
+</script>
+</body>
+</html>
