@@ -222,18 +222,17 @@ const DEFAULT_FAVICON_SVG = `
 
 (function applyBranding() {
   const cfg = window.SITE_CONFIG || {};
-  const headerSrc = (cfg.headerLogoUrl || '').trim();
-  const faviconSrc = (cfg.faviconUrl || '').trim();
+  // Use logo.png from the same folder as this HTML file.
+  const logoPath = './logo.png';
 
-  // SLOT 1 — header logo
-  document.getElementById('brandLogo').src =
-    headerSrc || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(DEFAULT_LOGO_SVG);
+  // Header logo
+  document.getElementById('brandLogo').src = logoPath;
 
-  // SLOT 2 — browser-tab favicon
+  // Browser-tab favicon
   const link = document.createElement('link');
   link.rel = 'icon';
   link.type = 'image/png';
-  link.href = faviconSrc || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(DEFAULT_FAVICON_SVG);
+  link.href = logoPath;
   document.head.appendChild(link);
 })();
 
